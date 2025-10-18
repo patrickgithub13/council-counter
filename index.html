@@ -1,0 +1,456 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Voting Results Viewer</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <style>
+      * {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+      }
+
+      body {
+        font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        min-height: 100vh;
+        padding: 20px;
+      }
+
+      .container {
+        max-width: 1400px;
+        margin: 0 auto;
+      }
+
+      .header {
+        text-align: center;
+        color: white;
+        margin-bottom: 40px;
+      }
+
+      .header h1 {
+        font-size: 42px;
+        margin-bottom: 10px;
+        text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.3);
+      }
+
+      .upload-section {
+        background: white;
+        border-radius: 15px;
+        padding: 40px;
+        margin-bottom: 30px;
+        box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
+        text-align: center;
+      }
+
+      .upload-area {
+        border: 3px dashed #667eea;
+        border-radius: 10px;
+        padding: 40px;
+        cursor: pointer;
+        transition: all 0.3s ease;
+        background: #f8f9ff;
+      }
+
+      .upload-area:hover {
+        background: #f0f4ff;
+        border-color: #5568d3;
+      }
+
+      .upload-area.dragover {
+        background: #e8edff;
+        border-color: #5568d3;
+      }
+
+      .upload-icon {
+        font-size: 48px;
+        margin-bottom: 15px;
+      }
+
+      .upload-text {
+        font-size: 18px;
+        color: #333;
+        margin-bottom: 10px;
+      }
+
+      .upload-subtext {
+        font-size: 14px;
+        color: #666;
+      }
+
+      #fileInput {
+        display: none;
+      }
+
+      .results-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(400px, 1fr));
+        gap: 25px;
+      }
+
+      .position-card {
+        background: white;
+        border-radius: 15px;
+        padding: 30px;
+        box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
+      }
+
+      .position-title {
+        font-size: 24px;
+        color: #333;
+        margin-bottom: 20px;
+        padding-bottom: 15px;
+        border-bottom: 3px solid #667eea;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+      }
+
+      .total-votes {
+        font-size: 14px;
+        color: #666;
+        font-weight: normal;
+      }
+
+      .candidate-item {
+        padding: 15px;
+        margin-bottom: 10px;
+        border-radius: 8px;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        transition: all 0.3s ease;
+      }
+
+      .candidate-item.winner {
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        color: white;
+        box-shadow: 0 5px 15px rgba(102, 126, 234, 0.4);
+        transform: scale(1.02);
+      }
+
+      .candidate-item:not(.winner) {
+        background: #f5f5f5;
+        border: 1px solid #e0e0e0;
+      }
+
+      .candidate-name {
+        font-weight: 600;
+        font-size: 16px;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+
+      .winner-badge {
+        background: #ffd700;
+        color: #333;
+        padding: 3px 10px;
+        border-radius: 20px;
+        font-size: 12px;
+        font-weight: bold;
+      }
+
+      .vote-count {
+        font-weight: 700;
+        font-size: 20px;
+      }
+
+      .candidate-item.winner .vote-count {
+        color: #ffd700;
+      }
+
+      .candidate-item:not(.winner) .vote-count {
+        color: #667eea;
+      }
+
+      .vote-bar {
+        height: 8px;
+        background: #e0e0e0;
+        border-radius: 4px;
+        margin-top: 8px;
+        overflow: hidden;
+      }
+
+      .vote-bar-fill {
+        height: 100%;
+        background: #667eea;
+        transition: width 0.5s ease;
+      }
+
+      .candidate-item.winner .vote-bar-fill {
+        background: linear-gradient(90deg, #ffd700 0%, #ffed4e 100%);
+      }
+
+      .stats-summary {
+        background: white;
+        border-radius: 15px;
+        padding: 30px;
+        margin-bottom: 30px;
+        box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+        gap: 20px;
+      }
+
+      .stat-box {
+        text-align: center;
+        padding: 20px;
+        border-radius: 10px;
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        color: white;
+      }
+
+      .stat-number {
+        font-size: 36px;
+        font-weight: bold;
+        margin-bottom: 5px;
+      }
+
+      .stat-label {
+        font-size: 14px;
+        opacity: 0.9;
+      }
+
+      .no-results {
+        text-align: center;
+        color: white;
+        font-size: 18px;
+        margin-top: 50px;
+      }
+
+      .error-message {
+        background: #fee;
+        border: 2px solid #fcc;
+        color: #c33;
+        padding: 15px;
+        border-radius: 8px;
+        margin-top: 20px;
+        text-align: center;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="container">
+      <div class="header">
+        <h1>🏆 Voting Results Viewer</h1>
+        <p>Upload your Excel file to see the results</p>
+      </div>
+
+      <div class="upload-section">
+        <div class="upload-area" id="uploadArea">
+          <div class="upload-icon">📊</div>
+          <div class="upload-text">Click to upload or drag and drop</div>
+          <div class="upload-subtext">Excel files only (.xlsx, .xls)</div>
+        </div>
+        <input type="file" id="fileInput" accept=".xlsx,.xls" />
+        <div id="errorMessage"></div>
+      </div>
+
+      <div id="results"></div>
+    </div>
+
+    <script>
+      const uploadArea = document.getElementById("uploadArea");
+      const fileInput = document.getElementById("fileInput");
+      const resultsDiv = document.getElementById("results");
+      const errorDiv = document.getElementById("errorMessage");
+
+      uploadArea.addEventListener("click", () => fileInput.click());
+
+      uploadArea.addEventListener("dragover", (e) => {
+        e.preventDefault();
+        uploadArea.classList.add("dragover");
+      });
+
+      uploadArea.addEventListener("dragleave", () => {
+        uploadArea.classList.remove("dragover");
+      });
+
+      uploadArea.addEventListener("drop", (e) => {
+        e.preventDefault();
+        uploadArea.classList.remove("dragover");
+        const files = e.dataTransfer.files;
+        if (files.length > 0) {
+          handleFile(files[0]);
+        }
+      });
+
+      fileInput.addEventListener("change", (e) => {
+        if (e.target.files.length > 0) {
+          handleFile(e.target.files[0]);
+        }
+      });
+
+      function handleFile(file) {
+        errorDiv.innerHTML = "";
+
+        if (!file.name.match(/\.(xlsx|xls)$/)) {
+          errorDiv.innerHTML =
+            '<div class="error-message">Please upload a valid Excel file (.xlsx or .xls)</div>';
+          return;
+        }
+
+        const reader = new FileReader();
+        reader.onload = (e) => {
+          try {
+            const data = new Uint8Array(e.target.result);
+            const workbook = XLSX.read(data, { type: "array" });
+            const firstSheet = workbook.Sheets[workbook.SheetNames[0]];
+            const jsonData = XLSX.utils.sheet_to_json(firstSheet);
+
+            processVotes(jsonData);
+          } catch (error) {
+            errorDiv.innerHTML =
+              '<div class="error-message">Error reading file: ' +
+              error.message +
+              "</div>";
+          }
+        };
+        reader.readAsArrayBuffer(file);
+      }
+
+      function processVotes(data) {
+        if (data.length === 0) {
+          resultsDiv.innerHTML =
+            '<div class="no-results">No voting data found in the file</div>';
+          return;
+        }
+
+        const positions = {
+          Chairman: {},
+          "Vice Chairman": {},
+          Secretariat: {},
+          "Finance Officer": {},
+          "Information Officer": {},
+          "Special Projects Officer": {},
+          "Ways and Means Officer": {},
+        };
+
+        let totalVoters = data.length;
+        let totalVotesCast = 0;
+
+        data.forEach((row) => {
+          // Count votes for each position
+          if (row["Chairman"]) {
+            positions["Chairman"][row["Chairman"]] =
+              (positions["Chairman"][row["Chairman"]] || 0) + 1;
+            totalVotesCast++;
+          }
+          if (row["Vice Chairman"]) {
+            positions["Vice Chairman"][row["Vice Chairman"]] =
+              (positions["Vice Chairman"][row["Vice Chairman"]] || 0) + 1;
+            totalVotesCast++;
+          }
+          if (row["Secretariat"]) {
+            positions["Secretariat"][row["Secretariat"]] =
+              (positions["Secretariat"][row["Secretariat"]] || 0) + 1;
+            totalVotesCast++;
+          }
+          if (row["Finance Officer 1"]) {
+            positions["Finance Officer"][row["Finance Officer 1"]] =
+              (positions["Finance Officer"][row["Finance Officer 1"]] || 0) + 1;
+            totalVotesCast++;
+          }
+          if (row["Finance Officer 2"]) {
+            positions["Finance Officer"][row["Finance Officer 2"]] =
+              (positions["Finance Officer"][row["Finance Officer 2"]] || 0) + 1;
+            totalVotesCast++;
+          }
+          if (row["Information Officer"]) {
+            positions["Information Officer"][row["Information Officer"]] =
+              (positions["Information Officer"][row["Information Officer"]] ||
+                0) + 1;
+            totalVotesCast++;
+          }
+          if (row["Special Projects Officer"]) {
+            positions["Special Projects Officer"][
+              row["Special Projects Officer"]
+            ] =
+              (positions["Special Projects Officer"][
+                row["Special Projects Officer"]
+              ] || 0) + 1;
+            totalVotesCast++;
+          }
+          if (row["Ways and Means Officer"]) {
+            positions["Ways and Means Officer"][row["Ways and Means Officer"]] =
+              (positions["Ways and Means Officer"][
+                row["Ways and Means Officer"]
+              ] || 0) + 1;
+            totalVotesCast++;
+          }
+        });
+
+        displayResults(positions, totalVoters, totalVotesCast);
+      }
+
+      function displayResults(positions, totalVoters, totalVotesCast) {
+        let html = `
+        <div class="stats-summary">
+          <div class="stat-box">
+            <div class="stat-number">${totalVoters}</div>
+            <div class="stat-label">Total Voters</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-number">${totalVotesCast}</div>
+            <div class="stat-label">Total Votes Cast</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-number">${Object.keys(positions).length}</div>
+            <div class="stat-label">Positions</div>
+          </div>
+        </div>
+        <div class="results-grid">
+      `;
+
+        for (const [position, candidates] of Object.entries(positions)) {
+          if (Object.keys(candidates).length === 0) continue;
+
+          const sortedCandidates = Object.entries(candidates).sort(
+            (a, b) => b[1] - a[1]
+          );
+          const maxVotes = sortedCandidates[0][1];
+          const totalPositionVotes = Object.values(candidates).reduce(
+            (a, b) => a + b,
+            0
+          );
+
+          html += `
+          <div class="position-card">
+            <div class="position-title">
+              <span>${position}</span>
+              <span class="total-votes">${totalPositionVotes} votes</span>
+            </div>
+        `;
+
+          sortedCandidates.forEach(([name, votes], index) => {
+            const isWinner = votes === maxVotes;
+            const percentage = ((votes / totalPositionVotes) * 100).toFixed(1);
+
+            html += `
+            <div class="candidate-item ${isWinner ? "winner" : ""}">
+              <div style="flex: 1;">
+                <div class="candidate-name">
+                  ${name}
+                  ${isWinner ? '<span class="winner-badge">WINNER</span>' : ""}
+                </div>
+                <div class="vote-bar">
+                  <div class="vote-bar-fill" style="width: ${percentage}%"></div>
+                </div>
+              </div>
+              <div class="vote-count">${votes}</div>
+            </div>
+          `;
+          });
+
+          html += "</div>";
+        }
+
+        html += "</div>";
+        resultsDiv.innerHTML = html;
+      }
+    </script>
+  </body>
+</html>
